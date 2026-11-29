@@ -637,6 +637,7 @@ describe('GET /manie/admin (page)', () => {
             assert.match(csp, /default-src 'none'/)
             assert.match(csp, /frame-ancestors 'none'/)
             assert.match(csp, /connect-src 'self'/)
+            assert.match(csp, /font-src data:/)
             assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp), 'scripts must be nonce-gated')
             const nonce = /script-src 'nonce-([^']+)'/.exec(csp)[1]
             for (const tag of res.text.match(/<(script|style)\b[^>]*>/gi) || []) {

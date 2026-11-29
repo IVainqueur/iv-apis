@@ -552,7 +552,7 @@ test('testPattern: invalid input returns an error instead of throwing', () => {
     assert.match(testPattern({pattern: 'a', flags: 'x'}, 'x').error, /flags/);
     assert.match(testPattern({pattern: 'a'}, 5).error, /message must be a string/);
     assert.match(testPattern({pattern: 'a'}, 'x'.repeat(5001)).error, /longer than/);
-    assert.match(testPattern({pattern: 'a'.repeat(3001)}, 'x').error, /longer than/);
+    assert.match(testPattern({pattern: 'a'.repeat(4001)}, 'x').error, /longer than/);
     const res = testPattern({pattern: '(['}, 'x');
     assert.equal(res.matched, false);
     assert.equal(res.timedOut, false);

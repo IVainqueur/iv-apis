@@ -1248,7 +1248,7 @@ test('R1-SERVED-1: a single {W} compiles to a one-token capture, never to a wild
     const d = draftFromShape({skeleton: 'Sent {N} RWF to {W} at {TS}. Balance {N} RWF', carrier: 'mtn'}, undefined, {gate: false});
     assert.ok(d.pattern.includes(`to${SEPARATOR_REGEX}${WORD_REGEX}${SEPARATOR_REGEX}at`), d.pattern);
     const trailing = draftFromShape({skeleton: 'Sent {N} RWF to {W}', carrier: 'mtn'}, undefined, {gate: false});
-    assert.ok(trailing.pattern.endsWith(`to${SEPARATOR_REGEX}${WORD_REGEX}`), trailing.pattern);
+    assert.ok(trailing.pattern.endsWith(`to${SEPARATOR_REGEX}${WORD_REGEX}\\.?`), trailing.pattern);
 });
 
 test('R1-SERVED-2: Airtel drafts pass the gate with no switch, because the full TID reads the same on released and current builds', () => {
