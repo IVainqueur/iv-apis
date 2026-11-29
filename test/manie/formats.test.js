@@ -294,7 +294,7 @@ describe('normalizePattern / validateApprovedPattern', () => {
         ['missing pattern', makeApproved(1, { pattern: undefined }), 'bad_pattern'],
         ['non-string pattern', makeApproved(1, { pattern: 5 }), 'bad_pattern'],
         ['empty pattern', makeApproved(1, { pattern: '' }), 'bad_pattern'],
-        ['oversized pattern', makeApproved(1, { pattern: `(\\d+)${'a'.repeat(2400)}` }), 'bad_pattern'],
+        ['oversized pattern', makeApproved(1, { pattern: `(\\d+)${'a'.repeat(3200)}` }), 'bad_pattern'],
         ['uncompilable pattern', makeApproved(1, { pattern: '(\\d+' }), 'regex_compile'],
         ['trailing backslash', makeApproved(1, { pattern: '(\\d+)\\' }), 'regex_compile'],
         ['g flag', makeApproved(1, { flags: 'gi' }), 'bad_flags'],

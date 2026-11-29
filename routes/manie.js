@@ -7,6 +7,8 @@ const { sanitizeSkeletonDetailed, canonicalSkeleton, shapeId: computeShapeId } =
 const { isNoiseSkeleton } = require('../lib/manie/noise')
 const { draftFromShape } = require('../lib/manie/draft')
 const { runGate, testPattern, createSandbox } = require('../lib/manie/gate')
+const { siblingCoverage } = require('../lib/manie/siblings')
+const { guessTypeOfSkeleton } = require('../lib/manie/_fields')
 const { createStore } = require('../lib/manie/store')
 const { createGuardedStore } = require('../lib/manie/guard')
 const { KEYS, ID_RE, getServedConfig, saveApproved, setDisabled, readApproved, touchChangedQuietly } = require('../lib/manie/formats')
@@ -67,7 +69,7 @@ const LIMITS = {
     minResidencyMs: 6 * 3600 * 1000,
     bulkRejectMax: 100,
     keepDays: 14,
-    maxPattern: 2400,
+    maxPattern: 3200,
     maxMessage: 2000,
     maxGroup: 20,
     maxAdminVocab: 2000,
@@ -236,6 +238,7 @@ function adminCsp(nonce) {
         "style-src-attr 'unsafe-inline'",
         "connect-src 'self'",
         "img-src 'self' data:",
+        "font-src data:",
         "base-uri 'none'",
         "form-action 'none'",
         "frame-ancestors 'none'",
@@ -371,7 +374,7 @@ function validateDraft(draft, where = 'draft') {
 
 function validateRedraft(body) {
     if (!isPlainObject(body)) throw bad('body must be a JSON object')
-    assertKeys(body, ['type', 'captureMap', 'timestamp', 'id', 'wordsAsLiteral'], 'body')
+    assertKeys(body, ['type', 'captureMap', 'timestamp', 'id', 'wordsAsLiteral', 'freeTextSlots', 'freeWordSlots'], 'body')
     const overrides = {}
     if (body.type !== undefined) {
         if (typeof body.type !== 'string' || !TYPE_SET.has(body.type)) throw bad('type is not supported')
@@ -390,15 +393,27 @@ function validateRedraft(body) {
             return w
         })
     }
+    for (const key of ['freeTextSlots', 'freeWordSlots']) {
+        if (body[key] === undefined) continue
+        if (!Array.isArray(body[key]) || body[key].length > LIMITS.maxGroup) throw bad(`${key} must be an array of at most ${LIMITS.maxGroup}`)
+        overrides[key] = body[key].map((n, i) => {
+            if (!Number.isInteger(n) || n < 1 || n > 99) throw bad(`${key}[${i}] must be a word slot number from 1 to 99`)
+            return n
+        })
+    }
     return overrides
 }
 
 function validateTestBody(body) {
     if (!isPlainObject(body)) throw bad('body must be a JSON object')
-    assertKeys(body, ['pattern', 'flags', 'captureMap', 'timestamp', 'message'], 'body')
+    assertKeys(body, ['pattern', 'flags', 'captureMap', 'timestamp', 'message', 'shapeId', 'type'], 'body')
     assertString(body.pattern, 1, LIMITS.maxPattern, 'pattern')
     assertString(body.message, 1, LIMITS.maxMessage, 'message')
+    if (body.shapeId !== undefined && (typeof body.shapeId !== 'string' || !SHAPE_ID_RE.test(body.shapeId))) throw bad('shapeId is malformed')
+    if (body.type !== undefined && (typeof body.type !== 'string' || !TYPE_SET.has(body.type))) throw bad('type is not supported')
     return {
+        shapeId: body.shapeId,
+        type: body.type,
         spec: {
             pattern: body.pattern,
             flags: body.flags === undefined ? 'i' : validateFlags(body.flags, 'flags'),
@@ -684,6 +699,31 @@ function createManieRouter(options = {}) {
         }
         if (rec.locale) input.locale = rec.locale
         return input
+    }
+
+    // Advisory only: which other queued shapes of the same carrier and type the draft pattern reads.
+    async function siblingsFor(draft, selfId) {
+        try {
+            const ids = (await store.zrevrange(K.pending, 0, 99)).filter((other) => other !== selfId)
+            const records = await Promise.all(ids.map((other) => loadShape(other)))
+            const candidates = []
+            records.forEach((rec, i) => {
+                if (!rec || rec.status !== 'pending' || typeof rec.skeleton !== 'string') return
+                const sourceShape = rec.draft && rec.draft.sourceShape
+                candidates.push({
+                    shapeId: ids[i],
+                    carrier: rec.carrier,
+                    skeleton: rec.skeleton,
+                    count: rec.count,
+                    type: rec.draft && rec.draft.type,
+                    synthSkeleton: sourceShape && sourceShape.synthSkeleton,
+                })
+            })
+            return siblingCoverage(draft, candidates)
+        } catch (err) {
+            logError('sibling coverage failed', err)
+            return null
+        }
     }
 
     async function refreshDraft(id, rec, served, overrides, writes) {
@@ -1190,19 +1230,35 @@ function createManieRouter(options = {}) {
             }
             const next = await refreshDraft(id, rec, served, overrides)
             if (!next.draft) throw new ApiError(422, 'draft_failed')
-            return res.json({ shapeId: id, draft: next.draft, gate: next.gate })
+            const siblings = await siblingsFor(next.draft, id)
+            return res.json({ shapeId: id, draft: next.draft, gate: next.gate, ...(siblings ? { siblings } : {}) })
         })
     )
 
     adminApi.post(
         '/test',
         wrapAdmin(async (req, res) => {
-            const { spec, message } = validateTestBody(req.body)
+            const { spec, message, shapeId, type } = validateTestBody(req.body)
             let result
             try {
                 result = await testPattern(spec, message, { timeoutMs: LIMITS.testTimeoutMs })
             } catch (err) {
                 throw new ApiError(422, 'invalid_pattern', String((err && err.message) || 'pattern failed').slice(0, 200))
+            }
+            if (shapeId) {
+                const rec = await loadShape(shapeId)
+                if (rec && typeof rec.skeleton === 'string') {
+                    const guess = guessTypeOfSkeleton(rec.skeleton)
+                    const draft = {
+                        pattern: spec.pattern,
+                        flags: spec.flags,
+                        carrier: rec.carrier,
+                        type: type || (rec.draft && rec.draft.type) || (guess && guess.type),
+                        sourceShape: (rec.draft && rec.draft.sourceShape) || { shapeId, skeleton: rec.skeleton },
+                    }
+                    const siblings = await siblingsFor(draft, shapeId)
+                    if (siblings) result = Object.assign({}, result, { siblings })
+                }
             }
             return res.json(result)
         })
