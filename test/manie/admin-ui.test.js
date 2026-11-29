@@ -781,3 +781,55 @@ describe('admin UI: free-text, variable slots and siblings (DOM stub, demo data)
         else assert.equal(perk, null)
     })
 })
+
+describe('admin UI: send a live pattern back to the queue (DOM stub, demo data)', () => {
+    const sendButtons = dom => dom.root.querySelectorAll('button').filter(b => /Send back to queue|Sending back/.test(b.textContent))
+    const overlay = dom => dom.body.querySelector('.overlay')
+    const modalButton = (dom, re) => overlay(dom).querySelectorAll('button').find(b => re.test(b.textContent))
+
+    async function liveDesk() {
+        const dom = await bootDesk('#demo/live')
+        await until(() => sendButtons(dom).length > 0, 'live cards')
+        return dom
+    }
+
+    it('every live card with a known shape carries the button, and clicking asks first', async () => {
+        const dom = await liveDesk()
+        assert.equal(sendButtons(dom).length, 5)
+        const killedBefore = dom.root.querySelectorAll('.live-card.off').length
+        sendButtons(dom)[0].fire('click', {}, false)
+        const text = overlay(dom).textContent
+        assert.match(text, /Send this pattern back to the queue/)
+        assert.match(text, /switched off for everyone on their next config refresh/)
+        assert.match(text, /earlier edits are not kept/)
+        modalButton(dom, /Cancel/).fire('click', {}, false)
+        assert.equal(overlay(dom), null)
+        assert.equal(dom.getHash(), '#demo/live', 'cancel changes nothing')
+        assert.equal(dom.root.querySelectorAll('.live-card.off').length, killedBefore)
+    })
+
+    it('confirming switches the card off and opens the shape in the queue', async () => {
+        const dom = await liveDesk()
+        sendButtons(dom)[0].fire('click', {}, false)
+        modalButton(dom, /^Send back/).fire('click', {}, false)
+        assert.equal(overlay(dom), null, 'dialog closes at once')
+        assert.ok(sendButtons(dom).some(b => /Sending back/.test(b.textContent) && b.disabled), 'a calm busy state')
+        await until(() => /^#demo\/queue\/[0-9a-f]{16}$/.test(dom.getHash()), 'address moves to the shape')
+        await until(() => detailLoaded(dom), 'shape detail opened')
+        assert.match(dom.root.querySelector('.toasts').textContent, /sent back to the queue/)
+    })
+
+    it('shows the reason and keeps the card when the server refuses', async () => {
+        const dom = await liveDesk()
+        sendButtons(dom)[1].fire('click', {}, false)
+        modalButton(dom, /^Send back/).fire('click', {}, false)
+        await until(() => /^#demo\/queue\//.test(dom.getHash()), 'first send-back done')
+        dom.setHash('#demo/live')
+        await until(() => sendButtons(dom).length > 0, 'live cards again')
+        sendButtons(dom)[1].fire('click', {}, false)
+        modalButton(dom, /^Send back/).fire('click', {}, false)
+        await until(() => dom.root.querySelector('[role="alert"]'), 'error toast')
+        assert.match(dom.root.querySelector('[role="alert"]').textContent, /Send back failed: not current/)
+        assert.ok(sendButtons(dom).every(b => !/Sending back/.test(b.textContent)), 'busy state cleared')
+    })
+})
