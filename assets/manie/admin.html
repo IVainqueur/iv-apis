@@ -975,6 +975,7 @@ var TYPES = ['transfer', 'receive', 'payment', 'withdraw', 'deposit'];
 var ROLES = [
   {key: 'amount', label: 'Amount', required: true},
   {key: 'fee', label: 'Fee'},
+  {key: 'extraFee', label: 'Extra fee'},
   {key: 'balance', label: 'Balance'},
   {key: 'secondParty', label: 'Counterparty'},
   {key: 'accountNumber', label: 'Account no.'},
@@ -1035,6 +1036,19 @@ function slotTokens(skel) {
   });
   return out;
 }
+var FEE_BEFORE = /(?:fee|fees|charge|charges|icyiciro|ikiguzi)\W*$/i;
+function feeSlotCount(tokens) {
+  var n = 0;
+  tokens.forEach(function (t, i) {
+    if (t.lit || (t.kind !== 'N' && t.kind !== 'PH')) return;
+    var prev = tokens[i - 1];
+    if (prev && prev.lit && FEE_BEFORE.test(prev.text)) n++;
+  });
+  return n;
+}
+function extraFeeRelevant(tokens, captureMap) {
+  return !!(captureMap && captureMap.extraFee) || feeSlotCount(tokens) >= 2;
+}
 function slotContext(tokens, at) {
   function side(dir, limit) {
     var segs = [], used = 0, i = at + dir, trunc = false;
@@ -1080,7 +1094,7 @@ function resolveTarget(target, tokens) {
 }
 function findMentions(detail, tokens) {
   var text = String(detail || ''), out = [], last = 0, m;
-  var re = /\b(word slot|free-text slot|slot) (\d{1,2})\b|\b(secondParty|accountNumber|transactionId|agentName|agentNumber)\b|\b(amount|fee|balance|timestamp)(?= capture\b| group\b|=| but\b)/g;
+  var re = /\b(word slot|free-text slot|slot) (\d{1,2})\b|\b(secondParty|accountNumber|transactionId|agentName|agentNumber|extraFee)\b|\b(amount|fee|balance|timestamp)(?= capture\b| group\b|=| but\b)/g;
   while ((m = re.exec(text))) {
     var raw = m[1]
       ? (m[1] === 'word slot' ? {kind: 'word', wordNo: Number(m[2])} : {kind: 'slot', slotNo: Number(m[2])})
@@ -1111,7 +1125,7 @@ var CHECK_HELP = {
   'negative-corpus': ['The pattern does not match OTP, PIN, promo, maintenance or failed-transaction notices.', 'Make more words literal so the pattern is stricter, or reject the shape.'],
   'no-shadow': ['The pattern does not also catch messages that a live pattern of another type already handles.', 'Reject as a duplicate, or narrow it with literals.'],
   'word-slots': ['No single unknown word is left as a wildcard, unless it is a person name after a preposition or you marked it as varying on purpose.', 'Type the real word into that slot literal box. If the value really changes (a masked account, a bank name), set its slot behaviour to "Varies on purpose".'],
-  'role-keywords': ['Amount, fee and balance sit next to words that agree with the role you gave them.', 'Pick the right group for the named role, or set it again to confirm it.'],
+  'role-keywords': ['Amount, fee, extra fee and balance sit next to words that agree with the role you gave them.', 'Pick the right group for the named role, or set it again to confirm it.'],
   'name-slot': ['The counterparty capture really is a person name, not your own name, a status word or a phone number.', 'Re-select the Counterparty group, or set it again to confirm.'],
   'negation-slots': ['A failure phrase after the name stops the match, so a failed payment is not stored as a success.', 'Spell out the word that follows the name as a literal.'],
   'ios-timestamp': ['Warning only: iPhones can read every timestamp form the pattern accepts.', 'Narrow the timestamp group, or extend the app date parser.'],
@@ -1120,6 +1134,7 @@ var CHECK_HELP = {
 var ROLE_HELP = {
   amount: 'The money moved by this message, in RWF. Required.',
   fee: 'The fee charged, when the message states one.',
+  extraFee: 'Added to Fee, for messages with two fees. Phones on older app versions ignore it and keep only Fee, so give Fee the fee those phones should store.',
   balance: 'The balance after the transaction. Required: without it the app would store a balance of 0.',
   secondParty: 'The other person or business: the sender on a receive, the recipient on a transfer. It must be a name, not a status word.',
   accountNumber: 'The phone or account number shown in the message. Masked values such as XXXXX367 count.',
@@ -1729,6 +1744,7 @@ function normApproved(it) {
   else if (typeof it.status === 'string') enabled = it.status === 'active';
   return {
     id: String(it.id || ''),
+    shapeId: /^[0-9a-f]{16}$/.test(String(it.shapeId || '')) ? String(it.shapeId) : '',
     carrier: normCarrier(it.carrier),
     type: String(it.type || ''),
     pattern: String(it.pattern || ''),
@@ -2823,9 +2839,9 @@ function renderTitle(D) {
   r.crumbId.textContent = D.draft && D.draft.id ? D.draft.id : 'shape-' + D.shape.id.slice(0, 8);
 }
 
-var ROLE_ORDER = ['amount', 'balance', 'transactionId', 'secondParty', 'accountNumber', 'fee', 'agentName', 'agentNumber'];
+var ROLE_ORDER = ['amount', 'balance', 'transactionId', 'secondParty', 'accountNumber', 'fee', 'extraFee', 'agentName', 'agentNumber'];
 
-var ROLE_OPTIONAL = {accountNumber: 1, fee: 1, agentName: 1, agentNumber: 1};
+var ROLE_OPTIONAL = {accountNumber: 1, fee: 1, extraFee: 1, agentName: 1, agentNumber: 1};
 
 var SEG_MODES = [
   ['wild', 'Wildcard', 'Matches any single word'],
@@ -2941,6 +2957,7 @@ function chooseMode(D, i, mode) {
 function syncApplicable(D) {
   var r = D.refs, e = D.edit;
   if (!r.roleBox || !e) return;
+  if (r.roleBox.extraFee) r.roleBox.extraFee.hidden = !extraFeeRelevant(D.tokens, e.captureMap);
   var agent = e.type === 'withdraw' || e.type === 'deposit';
   ['agentName', 'agentNumber'].forEach(function (k) {
     if (r.roleBox[k]) r.roleBox[k].hidden = !(agent || e.captureMap[k]);
@@ -3782,7 +3799,7 @@ function renderTestOut(D) {
         if ((k === 'amount' || k === 'balance') && v === 0 && !mapped[k]) return;
         var role = k === 'timestampIso' ? 'timestamp' : k, gi = null;
         Object.keys(rolesBy).forEach(function (n) { if (rolesBy[n].indexOf(role) >= 0) gi = Number(n); });
-        var extra = k === 'timestampIso' && res.fields.timestampRaw ? h('div', {class: 'fraw'}, 'raw ' + res.fields.timestampRaw) : null;
+        var extra = k === 'timestampIso' && res.fields.timestampRaw ? h('div', {class: 'fraw'}, 'raw ' + res.fields.timestampRaw) : k === 'fee' && mapped.extraFee ? h('div', {class: 'fraw'}, 'Fee + Extra fee, as the app stores it') : null;
         flds.appendChild(h('div', {class: 'fld' + (k === 'timestampIso' ? ' wide' : '')}, h('div', {class: 'fk'}, gi ? h('span', {class: 'swatch ' + gcls(gi)}) : null, FIELD_LABEL[k] || k), h('div', {class: 'fv', title: fmtField(k, v)}, fmtField(k, v)), extra));
       });
       parts.push(h('div', {class: 'tbl-h'}, 'Parsed fields'), flds);
@@ -4070,6 +4087,7 @@ function buildLiveCard(it, i) {
     clearTimeout(killTimer);
     toggleApproved(it, false);
   }}, icon('power', 14), 'Kill switch');
+  var back = it.shapeId ? h('button', {class: 'btn sm', type: 'button', disabled: it.busy, 'aria-label': 'Send ' + it.id + ' back to the queue', onclick: function () { startSendBack(it); }}, icon('refresh', 14), it.sending ? 'Sending back...' : 'Send back to queue') : null;
   var sw = h('button', {class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(it.enabled), 'aria-label': (it.enabled ? 'Disable ' : 'Enable ') + it.id, disabled: it.busy, onclick: function () {
     if (it.enabled) kill.click(); else toggleApproved(it, true);
   }}, h('span', {class: 'track'}), it.enabled ? 'Live' : 'Killed');
@@ -4078,13 +4096,57 @@ function buildLiveCard(it, i) {
       h('span', {class: 'badge ' + it.carrier}, it.carrier || '?'),
       h('span', {class: 'badge type'}, it.type || '?'),
       h('span', {class: 'live-id'}, it.id),
-      h('div', {class: 'sp'}, it.enabled ? kill : h('span', {class: 'badge bad'}, 'Removed from served config'), sw)),
+      h('div', {class: 'sp'}, back, it.enabled ? kill : h('span', {class: 'badge bad'}, 'Removed from served config'), sw)),
     pat,
     h('div', {class: 'live-foot'},
       h('span', null, 'approved ' + rel(it.approvedAt)),
       h('span', null, 'changed ' + rel(it.updatedAt)),
       h('span', null, Object.keys(it.captureMap).length + ' fields'),
       it.timestamp ? h('span', null, 'timestamp: ' + (it.timestamp.parser || '?') + ' g' + it.timestamp.group) : null));
+}
+function startSendBack(it) {
+  if (it.busy || !it.shapeId) return;
+  function go() { closeModal(); doSendBack(it); }
+  openModal({
+    title: 'Send this pattern back to the queue?',
+    body: h('div', null,
+      h('p', {style: {margin: '4px 0 0'}}, h('b', {class: 'mono'}, it.id), ' is switched off for everyone on their next config refresh. Phones refresh about once an hour and the CDN can add up to ~5 minutes. It stays off until you approve a replacement, so until then only the built-in patterns read this wording.'),
+      h('p', {style: {margin: '10px 0 0'}}, 'Your earlier edits are not kept. The shape returns to the queue with a fresh draft under a new id, and the old id stays off and is never reused. Messages a phone could not read meanwhile are retried when the served config changes.')),
+    confirm: go,
+    actions: [{label: 'Cancel', run: closeModal}, {label: 'Send back', cls: 'danger solid', primary: true, kbd: 'Enter', run: go}]
+  });
+}
+function doSendBack(it) {
+  if (it.busy) return;
+  it.busy = true;
+  it.sending = true;
+  renderApproved();
+  var shapeId = it.shapeId;
+  request('POST', '/approved/' + encodeURIComponent(it.id) + '/send-back', {}).then(function (res) {
+    it.busy = false;
+    it.sending = false;
+    it.enabled = false;
+    it.updatedAt = new Date().toISOString();
+    renderApproved();
+    toast(it.id + ' sent back to the queue', 'ok');
+    if (res && Array.isArray(res.warnings)) res.warnings.forEach(function (w) { toast(String(w), 'info', 20000); });
+    fetchServed();
+    refreshStats();
+    openSentBack(shapeId);
+  }).catch(function (err) {
+    it.busy = false;
+    it.sending = false;
+    renderApproved();
+    var code = err && err.data && err.data.error;
+    var why = code === 'pattern_live' || code === 'approval_in_progress' ? errMsg(err) + '. Nothing was changed.' : errMsg(err);
+    toast('Send back failed: ' + why, 'err', 9000);
+    if (code === 'not_current') loadApproved();
+  });
+}
+function openSentBack(shapeId) {
+  loadQueue({reset: true, quiet: true}).then(function () {
+    location.hash = serializeHash({view: 'queue', shape: shapeId, filter: {carrier: 'all', gate: 'all', q: ''}}, DEMO);
+  });
 }
 function toggleApproved(it, enable) {
   var prev = it.enabled;
@@ -4331,9 +4393,9 @@ var Demo = (function () {
     ['mtn', 'Deposit of {N} RWF from agent {W+} at {TS}. New balance {N} RWF.', 21]
   ];
   var approved = APPROVED_SK.map(function (a, i) {
-    var sh = {shapeId: hex(a[1]), skeleton: a[1], carrier: a[0]};
+    var sh = {shapeId: hex(a[1]).slice(0, 16), skeleton: a[1], carrier: a[0]};
     var d = draftFor(sh, {});
-    return {id: d.id, carrier: d.carrier, locale: d.locale, type: d.type, pattern: d.pattern, flags: 'i', captureMap: d.captureMap, timestamp: d.timestamp, tags: d.tags, status: 'active', createdAt: new Date(NOW - a[2] * D1).toISOString(), updatedAt: new Date(NOW - a[2] * D1).toISOString(), disabled: i === 2};
+    return {id: d.id, shapeId: sh.shapeId, skeleton: a[1], carrier: d.carrier, locale: d.locale, type: d.type, pattern: d.pattern, flags: 'i', captureMap: d.captureMap, timestamp: d.timestamp, tags: d.tags, status: 'active', createdAt: new Date(NOW - a[2] * D1).toISOString(), updatedAt: new Date(NOW - a[2] * D1).toISOString(), disabled: i === 2};
   });
   var counts = {approved: approved.length + 14, rejected: 212};
 
@@ -4355,7 +4417,8 @@ var Demo = (function () {
       if (k === 'N') {
         g++; src += '([\\d,.]+)';
         var role = /financial transaction id|tx ?id/.test(ctx) ? 'transactionId' : /fee|ikiguzi/.test(ctx.slice(-12)) ? 'fee' : /bal|asigaye|musigaranye/.test(ctx.slice(-18)) ? 'balance' : (!roles.amount ? 'amount' : null);
-        if (role && !roles[role]) roles[role] = g;
+        if (role === 'fee' && roles.fee) { roles.extraFee = roles.fee; roles.fee = g; }
+        else if (role && !roles[role]) roles[role] = g;
       } else if (k === 'PH') {
         g++; src += '(\\+?\\d+)';
         var pr = /agent/.test(ctx) ? 'agentNumber' : 'accountNumber';
@@ -4384,6 +4447,7 @@ var Demo = (function () {
     if (/\{W\}/.test(sk) && !Object.keys(lits).length && !freeN && !(ov.freeWordSlots || []).length) { notes.push('unknown single word kept as a wildcard; set it as literal if it is fixed boilerplate'); conf -= .08; }
     if (roles.balance) notes.push('balance guessed from the keyword before group ' + roles.balance);
     if (roles.fee) notes.push('fee guessed from the keyword before group ' + roles.fee);
+    if (roles.extraFee) notes.push('extraFee: first fee keyword before group ' + roles.extraFee + ', added to the fee: confirm it');
     var captureMap = clone(roles), timestamp = ts ? clone(ts) : undefined;
     var ovc = ov.captureMap || {};
     Object.keys(ovc).forEach(function (k) {
@@ -4453,6 +4517,8 @@ var Demo = (function () {
     function take(r) { var n = Number(cm[r]); return n > 0 && m[n] !== undefined ? m[n] : null; }
     var f = {type: 'payment', direction: 'out', amount: 0, balance: 0};
     ['amount', 'balance', 'fee'].forEach(function (r) { var v = take(r); if (v !== null) f[r] = parseInt(String(v).replace(/[^\d]/g, ''), 10) || 0; });
+    var xf = take('extraFee');
+    if (xf !== null) f.fee = (f.fee || 0) + (parseInt(String(xf).replace(/[^\d]/g, ''), 10) || 0);
     ['secondParty', 'accountNumber', 'transactionId', 'agentName', 'agentNumber'].forEach(function (r) { var v = take(r); if (v !== null) f[r] = String(v).trim(); });
     var ts = spec.timestamp;
     if (ts && m[ts.group]) {
@@ -4516,6 +4582,20 @@ var Demo = (function () {
       return {ok: true};
     }
     if (u === '/approved' && method === 'GET') return {approved: approved.map(function (a) { var o = clone(a); o.enabled = !a.disabled; delete o.disabled; return o; }), disabledIds: approved.filter(function (a) { return a.disabled; }).map(function (a) { return a.id; }).concat(disabledBase).sort()};
+    if ((m = /^\/approved\/([^/]+)\/send-back$/.exec(u)) && method === 'POST') {
+      var sid = decodeURIComponent(m[1]);
+      var sb = approved.filter(function (a) { return a.id === sid; })[0];
+      if (!sb) fail(404, 'not_found');
+      if (!sb.shapeId) fail(409, 'no_source_shape', 'this pattern does not record which shape it came from, so it cannot be sent back');
+      if (SHAPE_BY[sb.shapeId]) fail(409, 'not_current', 'this pattern is no longer the live revision of its shape');
+      sb.disabled = true;
+      var ns = {shapeId: sb.shapeId, skeleton: sb.skeleton, carrier: sb.carrier, count: 40, firstSeen: new Date(NOW - 20 * D1).toISOString(), lastSeen: new Date(NOW - H).toISOString(), appVersions: ['1.0.4'], hintVotes: {}, perDayCounts: seq(14, 3), status: 'pending'};
+      SHAPES.push(ns);
+      SHAPE_BY[ns.shapeId] = ns;
+      bump();
+      var inf3 = servedInfo();
+      return {ok: true, id: sid, shapeId: sb.shapeId, revision: 2, enabled: false, version: inf3.version, contentHash: inf3.hash};
+    }
     if ((m = /^\/approved\/([^/]+)\/(enable|disable)$/.exec(u)) && method === 'POST') {
       var id = decodeURIComponent(m[1]), on = m[2] === 'enable';
       var ap = approved.filter(function (a) { return a.id === id; })[0];

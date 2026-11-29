@@ -40,6 +40,9 @@
               "fee": {
                 "type": "integer"
               },
+              "extraFee": {
+                "type": "integer"
+              },
               "balance": {
                 "type": "integer"
               },

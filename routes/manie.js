@@ -1518,7 +1518,7 @@ function createManieRouter(options = {}) {
             const approved = items
                 .map((it) =>
                     it.valid
-                        ? Object.assign({}, it.pattern, { enabled: !it.disabled })
+                        ? Object.assign({}, it.pattern, { enabled: !it.disabled }, SHAPE_ID_RE.test(it.sourceShapeId) ? { shapeId: it.sourceShapeId } : {})
                         : { id: it.id, invalid: true, reason: it.reason, enabled: false }
                 )
                 .sort((x, y) => String(y.updatedAt || '').localeCompare(String(x.updatedAt || '')))
@@ -1541,6 +1541,52 @@ function createManieRouter(options = {}) {
         if (!enabled && isAirtelPattern(id, record)) body.warnings = [AIRTEL_DISABLE_WARNING]
         return res.json(body)
     }
+
+    // Switching the pattern off and reopening its shape is one locked step here, so the desk never has to
+    // leave a pattern disabled with its shape still marked approved. If the reopen fails while the shape is still approved, the pattern is switched back on;
+    // once the shape has moved to pending the pattern stays off and a retry finishes the reopen.
+    adminApi.post(
+        '/approved/:id/send-back',
+        requireStorage,
+        wrapAdmin(async (req, res) => {
+            const id = req.params.id
+            if (!ID_RE.test(id)) throw new ApiError(404, 'not_found')
+            const record = await store.hget(K.approved, id)
+            if (!record) throw new ApiError(404, 'not_found')
+            const shapeId = isPlainObject(record) ? record.sourceShapeId : undefined
+            if (typeof shapeId !== 'string' || !SHAPE_ID_RE.test(shapeId)) {
+                throw new ApiError(409, 'no_source_shape', 'this pattern does not record which shape it came from, so it cannot be sent back')
+            }
+            return withShapeLock(shapeId, 'shape_busy', async () => {
+                const rec = await loadShape(shapeId)
+                if (!rec) throw new ApiError(404, 'not_found')
+                if (rec.status === 'approving') throw new ApiError(409, 'approval_in_progress', 'retry the approval or reject the shape')
+                const interrupted = rec.status === 'pending' && rec.approvedId === id
+                if ((rec.status !== 'approved' && !interrupted) || rec.approvedId !== id) {
+                    throw new ApiError(409, 'not_current', 'this pattern is no longer the live revision of its shape')
+                }
+                const disabled = await store.smembers(K.disabled)
+                const switchedOff = !disabled.includes(id)
+                if (switchedOff) await setDisabled(store, id, true, { now: clock().toISOString() })
+                let reopened
+                try {
+                    await reopenLocked(shapeId, { json: (body) => { reopened = body } })
+                } catch (err) {
+                    const now = await loadShape(shapeId).catch(() => null)
+                    if (switchedOff && now && now.status === 'approved' && now.approvedId === id) {
+                        await setDisabled(store, id, false, { now: clock().toISOString() }).catch((e) => logError('send-back rollback failed', e))
+                        invalidateServed()
+                    }
+                    throw err
+                }
+                invalidateServed()
+                const after = await getServed({ fresh: true })
+                const body = { ok: true, id, shapeId, revision: reopened.revision, enabled: false, version: after.config.version, contentHash: after.contentHash }
+                if (isAirtelPattern(id, record)) body.warnings = [AIRTEL_DISABLE_WARNING]
+                return res.json(body)
+            })
+        })
+    )
 
     adminApi.post('/approved/:id/disable', requireStorage, wrapAdmin((req, res) => setEnabled(req, res, false)))
     adminApi.post('/approved/:id/enable', requireStorage, wrapAdmin((req, res) => setEnabled(req, res, true)))
