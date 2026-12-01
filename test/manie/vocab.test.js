@@ -105,9 +105,9 @@ test('seed file: sorted, unique, lowercase words only', () => {
     }
 });
 
-test('seed file: single-letter words are limited to the Airtel markers (R, S, F) and the article', () => {
+test('seed file: single-letter words are limited to the Airtel markers (R, S, F, V, M) and the article', () => {
     const singles = seed.filter(w => w.length === 1);
-    assert.deepEqual(singles, ['a', 'f', 'r', 's']);
+    assert.deepEqual(singles, ['a', 'f', 'm', 'r', 's', 'v']);
 });
 
 test('seed file contains the carrier boilerplate the shapes depend on', () => {

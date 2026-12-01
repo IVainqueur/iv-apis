@@ -1027,6 +1027,353 @@
    "status": "active",
    "createdAt": "2026-10-23T00:00:00Z",
    "updatedAt": "2026-10-23T00:00:00Z"
+  },
+  {
+   "id": "airtel-transfer-am-en-v2",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*\\s*(?:Money successfully sent to|sent to) (.+?)\\s+in MTN\\s*\\.\\s*(?:Amount|Amt) RWF ?([\\d,]+)\\.?\\s*(?:CHARGES|Fee) RWF ?([\\d,]*)\\.?\\s*(?:Your NEW BALANCE is|BAL(?: is)?) RWF ?([\\d,]+)\\.?\\s*\\*EN#?",
+   "type": "transfer",
+   "tags": [
+    "transfer",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "secondParty": 2,
+    "amount": 3,
+    "fee": 4,
+    "balance": 5
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-transfer-aa-en-v2",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*\\s*Money successfully sent to (.+?)\\s+(\\d+)\\s+Amount (?:RWF )?([\\d,]+)\\.?\\s*CHARGES RWF ?([\\d,]*)\\.?\\s*Your NEW ?BALANCE is RWF ?([\\d,]+)\\.?\\s*\\*EN#?",
+   "type": "transfer",
+   "tags": [
+    "transfer",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "secondParty": 2,
+    "accountNumber": 3,
+    "amount": 4,
+    "fee": 5,
+    "balance": 6
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-receive-cashback-en",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*R\\*?\\s*You have received (?:RWF|Rwf) ?([\\d,]+) from (?:\\d+ )?(.+?)\\.\\s*Your NEW BALANCE is (?:RWF|Rwf) ?([\\d,]+)\\.\\s*Buy airtime or bundles for yourself via Airtel Money and get \\d+% Cash ?Back into your wallet\\.\\s*Dial \\*\\d+\\*\\d+#\\.?\\s*\\*EN#?",
+   "type": "receive",
+   "tags": [
+    "receive",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "secondParty": 3,
+    "balance": 4
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-receive-bank-en",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ?([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*?R\\*?\\s*You have received RWF ?([\\d,]+) from (.+?) (\\d+) in (.+?)\\.\\s*Your NEW BALANCE is RWF ?([\\d,]+)\\.?\\s*(?:\\*EN#?)?\\s*$",
+   "type": "receive",
+   "tags": [
+    "receive",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "secondParty": 3,
+    "accountNumber": 4,
+    "balance": 6
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-transfer-bank-en",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*?\\s*Transfer of (?:RWF|Rwf) ?([\\d,]+) to account (\\d+) in (.+?) is successful\\.\\s*Your NEW BALANCE is (?:RWF|Rwf) ?([\\d,]+)\\.?\\s*\\*EN#?",
+   "type": "transfer",
+   "tags": [
+    "transfer",
+    "airtel",
+    "bank"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "accountNumber": 3,
+    "secondParty": 4,
+    "balance": 5
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-transfer-bank-kr",
+   "carrier": "airtel",
+   "locale": "rw-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*?\\s*Kohereza (?:RWF|Rwf) ?([\\d,]+) kuri konti (\\d+) muri (.+?) byagenze neza\\.\\s*Ubu kuri konti yanyu mufite (?:RWF|Rwf) ?([\\d,]+)\\.?\\s*\\*KR#?",
+   "type": "transfer",
+   "tags": [
+    "transfer",
+    "airtel",
+    "bank"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "accountNumber": 3,
+    "secondParty": 4,
+    "balance": 5
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-transfer-bank-fee-kr",
+   "carrier": "airtel",
+   "locale": "rw-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*\\s*(?:RWF|Rwf) ?([\\d,]+) yoherejwe neza kuri (\\d+) muri (.+?)\\s*\\.\\s*Serivisi ([\\d,]*)\\.\\s*Ubu mufite (?:RWF|Rwf) ?([\\d,]+)\\.?\\s*\\*KR#?",
+   "type": "transfer",
+   "tags": [
+    "transfer",
+    "airtel",
+    "bank"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "accountNumber": 3,
+    "secondParty": 4,
+    "fee": 5,
+    "balance": 6
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-cash-out-en",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*\\s*Cash out of (?:RWF|Rwf) ?([\\d,]+) to (\\d+) (.+?)\\s+successful\\.\\s*CHARGES RWF ?([\\d,]*)\\.?\\s*Your NEW BALANCE is RWF ?([\\d,]+)\\.?\\s*\\*EN#?",
+   "type": "withdraw",
+   "tags": [
+    "withdraw",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "agentNumber": 3,
+    "agentName": 4,
+    "fee": 5,
+    "balance": 6
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-cash-out-kr",
+   "carrier": "airtel",
+   "locale": "rw-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\*S\\*\\s*Kubikuza (?:RWF|Rwf) ?([\\d,]+) kuri (\\d+) (.+?) byakunze Fee (?:RWF|Rwf) ?([\\d,]*)\\.\\s*Musigaranye (?:RWF|Rwf) ?([\\d,]+)\\.?\\s*\\*KR#?",
+   "type": "withdraw",
+   "tags": [
+    "withdraw",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "agentNumber": 3,
+    "agentName": 4,
+    "fee": 5,
+    "balance": 6
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  },
+  {
+   "id": "airtel-payment-cashpower-en",
+   "carrier": "airtel",
+   "locale": "en-RW",
+   "pattern": "^\\s*\\*?\\d{3}\\*?\\s*(?:TXN ID|Txn ID|TID) ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\s*\\*S\\s*CashPower V# ?\\d+ M# ?(\\d+) Kwh [\\d.]+ payment successful (?:Amount|Amt) (?:RWF|Rwf) ?([\\d,]+) (?:Your NEW BALANCE is|Bal is) (?:RWF|Rwf) ?([\\d,]+)\\.?\\s*\\*EN#?",
+   "type": "payment",
+   "tags": [
+    "payment",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "accountNumber": 2,
+    "amount": 3,
+    "balance": 4
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "secondParty": "CashPower",
+   "status": "active",
+   "flags": "",
+   "createdAt": "2026-08-01T00:00:00Z",
+   "updatedAt": "2026-08-01T00:00:00Z"
+  }
+ ],
+ "partPatterns": [
+  {
+   "id": "airtel-gw-debit-kr",
+   "pattern": "^\\s*\\*?161\\*(?:TXN ID|TID) \\(?([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\)?\\*S\\*Kwishyura (?:RWF|Rwf) ?([\\d,]+) kuri (E Kash App|Ekash P2M Collection|CashPower Account) Kode (\\S+) byagenze neza\\.Ubu mufite (?:RWF|Rwf) ?([\\d,]+)\\. ?\\*KR#?",
+   "type": "payment",
+   "tags": [
+    "payment",
+    "airtel",
+    "awaiting-final"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "secondParty": 3,
+    "accountNumber": 4,
+    "balance": 5
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": ""
+  },
+  {
+   "id": "airtel-payment-kwishyura-kr",
+   "pattern": "^\\s*\\*?161\\*(?:TXN ID|TID) \\(?([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\)?\\*S\\*Kwishyura (?:RWF|Rwf) ?([\\d,]+) kuri (.+?) Kode (\\S+) byagenze neza\\.Ubu mufite (?:RWF|Rwf) ?([\\d,]+)\\. ?\\*KR#?",
+   "type": "payment",
+   "tags": [
+    "payment",
+    "airtel"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "secondParty": 3,
+    "accountNumber": 4,
+    "balance": 5
+   },
+   "timestamp": {
+    "group": 1,
+    "parser": "airtel-shortcode"
+   },
+   "status": "active",
+   "flags": ""
+  },
+  {
+   "id": "airtel-reversal-en",
+   "pattern": "^\\s*(?:Txn\\.? ID|TID)\\s*:\\s*\\(?([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+)\\)?\\s+(?:cash )?[Rr]eversal of RWF ?([\\d,]+) is successfully completed\\. Amount of RWF ?[\\d,]+ is added to your account\\. Your new balance is RWF ?([\\d,]+)\\.?",
+   "type": "receive",
+   "tags": [
+    "receive",
+    "airtel",
+    "reversal"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "balance": 3
+   },
+   "status": "active",
+   "flags": ""
+  },
+  {
+   "id": "airtel-reversed-en",
+   "pattern": "^\\s*TXN ([A-Z]{2}\\d{6}\\.\\d{4}\\.[A-Z]\\d+) was successfully reversed\\. TXN Amt ([\\d,]+) ?RWF, ?Service Fee: ?[\\d,]+ RWF, ?Commission: ?[\\d,]+ RWF, ?New balance is\\s+RWF ?([\\d,]+)\\.?",
+   "type": "receive",
+   "tags": [
+    "receive",
+    "airtel",
+    "reversal"
+   ],
+   "captureMap": {
+    "transactionId": 1,
+    "amount": 2,
+    "balance": 3
+   },
+   "status": "active",
+   "flags": ""
   }
  ]
 }

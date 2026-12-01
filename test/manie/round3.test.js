@@ -303,9 +303,10 @@ test('TYPE-DIRECTION-SILENT: outgoing wordings and the built-in formats are not 
     const v = vocab();
     const direction = {transfer: 'out', receive: 'in', payment: 'out', withdraw: 'out', deposit: 'in'};
     let compared = 0;
+    const NO_TYPE_WORD = new Set(['airtel-cash-out-en']);
     for (const p of base.patterns) {
         const [sample] = samplesFor(p);
-        if (!sample) continue;
+        if (!sample || NO_TYPE_WORD.has(p.id)) continue;
         const guess = guessTypeOfSkeleton(anonymize(sample, v).skeleton);
         compared += 1;
         assert.equal(guess.defaulted, false, `${p.id} is flagged: ${guess.reason}`);

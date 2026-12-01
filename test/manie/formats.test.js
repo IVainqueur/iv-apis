@@ -384,6 +384,18 @@ describe('buildServedConfig', () => {
         assert.match(built.config.version, /^regex-v20260801-[0-9a-f]{8}$/)
     })
 
+    it('passes the valid base partPatterns through, sorted, and changes the version when they change', () => {
+        const part = (id, extra) => ({ id, carrier: 'airtel', pattern: '^x(\\d+)', type: 'payment', ...extra })
+        const base = { ...smallBase(), partPatterns: [part('b-part'), part('a-part'), part('a-part'), { id: 'no-pattern' }, null, part('bad id!')] }
+        const built = buildServedConfig({ base, approved: [], disabledIds: [], vocabulary: [], now: NOW })
+        assert.deepEqual(built.config.partPatterns.map(p => p.id), ['a-part', 'b-part'])
+        assert.equal(built.contentHash, sha256Hex(canonicalJson(body(built))))
+        const changed = buildServedConfig({ base: { ...base, partPatterns: [part('a-part', { type: 'transfer' })] }, approved: [], disabledIds: [], vocabulary: [], now: NOW })
+        assert.notEqual(changed.config.version, built.config.version)
+        const none = buildServedConfig({ base: smallBase(), approved: [], disabledIds: [], vocabulary: [], now: NOW })
+        assert.equal('partPatterns' in none.config, false)
+    })
+
     it('exposes version, defaultLocale, fetchedAt, patterns, vocabulary and contentHash', () => {
         const built = buildServedConfig({ base: smallBase(), approved: [makeApproved(1)], disabledIds: [], vocabulary: ['Paid', 'rwf', 'rwf'], now: NOW })
         assert.deepEqual(Object.keys(built.config), ['version', 'defaultLocale', 'fetchedAt', 'patterns', 'vocabulary', 'contentHash'])
